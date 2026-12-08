@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HabitaPay — Crear / Editar habitación</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F766E',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#00504A',
+        'primary-tint': '#F2FFFC',
+        'accent-link': '#0EA5E9',
+        'accent-link-text': '#006591',
+        'surface': '#F8FAFC',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'surface-card': '#FFFFFF',
+        'outline': '#CBD5E1',
+        'outline-subtle': '#E2E8F0',
+        'surface-tab-track': '#F1F5F9',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#93000B',
+        'error-badge-bg': '#FEE2E2',
+        'on-error-badge': '#B91C1C',
+        'success': '#12853D',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#166534',
+        'warning': '#AE5F05',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'page-margin': '20px',
+        'section': '32px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@700;800&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-[884px] w-full max-w-md mx-auto flex flex-col justify-between bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Cabecera contextual -->
+    <header class="bg-surface-card border-b border-outline-subtle px-page-margin py-gutter-md flex items-center gap-gutter-sm sticky top-0 z-10">
+      <a href="../habitaciones/Habitaciones.html" class="inline-flex items-center gap-1 px-2 py-1.5 -ml-2 rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-tab-track transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Volver</span>
+      </a>
+
+      <h1 class="font-headline text-title-md text-on-surface">
+        <span data-design-text-token="title-md">Nueva habitación y contrato</span>
+      </h1>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg">
+
+      <!-- Tarjeta de formulario blanca -->
+      <section class="bg-surface-card border border-outline-subtle rounded-lg p-gutter-lg shadow-sm">
+        <form id="room-form" class="flex flex-col gap-gutter-md" novalidate>
+
+          <!-- Campo: Etiqueta de habitación / unidad -->
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Etiqueta de habitación / unidad</span>
+            <input id="input-unit" type="text" value="Habitación 106" placeholder="Ej. Habitación 101" class="w-full bg-surface-card text-on-surface placeholder:text-on-surface-muted/60 border border-outline rounded-md px-3.5 py-2.5 font-body text-body-md focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- Selector de estado: Ocupada / Libre -->
+          <div class="flex flex-col gap-gutter-xs w-full">
+            <span id="status-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Estado de la habitación</span>
+            <!-- COMPONENT: tabs-horizontal -->
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full">
+              <div role="radiogroup" aria-labelledby="status-label" class="grid grid-cols-2 gap-1 p-1 bg-surface-tab-track rounded-md">
+                <button type="button" role="radio" id="status-ocupada" aria-checked="true" class="status-option py-2 px-3 rounded-sm bg-surface-card text-on-surface shadow-sm font-label transition-colors duration-state-change ease-state-change cursor-pointer">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Ocupada</span>
+                </button>
+                <button type="button" role="radio" id="status-libre" aria-checked="false" class="status-option py-2 px-3 rounded-sm text-on-surface-muted hover:text-on-surface font-label transition-colors duration-state-change ease-state-change cursor-pointer">
+                  <span data-design-text-token="label-md" class="font-label text-label-md">Libre</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Campo: Nombre del inquilino -->
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Nombre del inquilino</span>
+            <input id="input-tenant" type="text" placeholder="Ej. Lucía Fernández" class="w-full bg-surface-card text-on-surface placeholder:text-on-surface-muted/60 border border-outline rounded-md px-3.5 py-2.5 font-body text-body-md focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- Campo: Teléfono -->
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Teléfono</span>
+            <input id="input-phone" type="tel" inputmode="numeric" placeholder="Ej. 984 512 309" class="w-full bg-surface-card text-on-surface placeholder:text-on-surface-muted/60 border border-outline rounded-md px-3.5 py-2.5 font-body text-body-md tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- Campo: Renta mensual (S/) -->
+          <!-- COMPONENT: input-field-icon -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Renta mensual (S/)</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="font-label text-label-md text-on-surface-muted absolute left-3.5 pointer-events-none">S/</span>
+              <input id="input-rent" type="number" step="0.01" inputmode="decimal" placeholder="450.00" class="w-full bg-surface-card text-on-surface placeholder:text-on-surface-muted/60 border border-outline rounded-md pl-9 pr-3.5 py-2.5 font-body text-body-md tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change ease-state-change">
+            </div>
+          </label>
+
+          <!-- Campo: Día de vencimiento mensual (1-31) -->
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Día de vencimiento mensual (1-31)</span>
+            <input id="input-due-day" type="number" min="1" max="31" inputmode="numeric" placeholder="Ej. 5" class="w-full bg-surface-card text-on-surface placeholder:text-on-surface-muted/60 border border-outline rounded-md px-3.5 py-2.5 font-body text-body-md tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- Campo: Fecha de inicio del contrato -->
+          <!-- COMPONENT: input-field-text -->
+          <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Fecha de inicio del contrato</span>
+            <input id="input-start-date" type="date" value="2026-12-01" class="w-full bg-surface-card text-on-surface border border-outline rounded-md px-3.5 py-2.5 font-body text-body-md tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-colors duration-state-change ease-state-change">
+          </label>
+
+          <!-- Botones inferiores -->
+          <div class="pt-gutter-sm flex flex-col gap-gutter-sm">
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-primary text-on-primary hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md px-5 py-3 font-label transition-colors duration-state-change ease-state-change cursor-pointer">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Guardar habitación</span>
+            </button>
+
+            <a href="../habitaciones/Habitaciones.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full inline-flex items-center justify-center gap-2 bg-surface-card text-on-surface border border-outline hover:bg-surface-tab-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md px-5 py-3 font-label transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Cancelar</span>
+            </a>
+          </div>
+
+        </form>
+      </section>
+
+      <!-- Pie de página discreto -->
+      <footer class="pb-gutter-sm text-center">
+        <p class="font-label text-label-sm text-on-surface-muted">
+          <span data-design-text-token="label-sm">HabitaPay — Programación Móvil EPISeI - UTEA</span>
+        </p>
+      </footer>
+
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const btnOcupada = document.getElementById('status-ocupada');
+      const btnLibre = document.getElementById('status-libre');
+      const tenantInput = document.getElementById('input-tenant');
+      const phoneInput = document.getElementById('input-phone');
+
+      function setStatus(isOcupada) {
+        btnOcupada.setAttribute('aria-checked', String(isOcupada));
+        btnLibre.setAttribute('aria-checked', String(!isOcupada));
+
+        if (isOcupada) {
+          btnOcupada.classList.add('bg-surface-card', 'text-on-surface', 'shadow-sm');
+          btnOcupada.classList.remove('text-on-surface-muted');
+          btnLibre.classList.remove('bg-surface-card', 'text-on-surface', 'shadow-sm');
+          btnLibre.classList.add('text-on-surface-muted');
+          tenantInput.disabled = false;
+          phoneInput.disabled = false;
+        } else {
+          btnLibre.classList.add('bg-surface-card', 'text-on-surface', 'shadow-sm');
+          btnLibre.classList.remove('text-on-surface-muted');
+          btnOcupada.classList.remove('bg-surface-card', 'text-on-surface', 'shadow-sm');
+          btnOcupada.classList.add('text-on-surface-muted');
+          tenantInput.disabled = true;
+          phoneInput.disabled = true;
+        }
+      }
+
+      btnOcupada.addEventListener('click', function () { setStatus(true); });
+      btnLibre.addEventListener('click', function () { setStatus(false); });
+    })();
+  </script>
+
+
+
+</body></html>

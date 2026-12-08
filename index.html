@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HabitaPay — Gestión de Alquileres</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              primary: '#0F766E',
+              'on-primary': '#FFFFFF',
+              'primary-hover': '#00504A',
+              'primary-tint': '#F2FFFC',
+              'accent-link': '#0EA5E9',
+              'accent-link-text': '#006591',
+              surface: '#F8FAFC',
+              'on-surface': '#0F172A',
+              'on-surface-muted': '#475569',
+              'surface-card': '#FFFFFF',
+              outline: '#CBD5E1',
+              'outline-subtle': '#E2E8F0',
+              'surface-tab-track': '#F1F5F9',
+              error: '#DC2626',
+              'on-error': '#FFFFFF',
+              'error-container': '#FFEDEA',
+              'on-error-container': '#93000B',
+              'error-badge-bg': '#FEE2E2',
+              'on-error-badge': '#DC2626',
+              success: '#16A34A',
+              'success-container': '#DCFCE7',
+              'on-success-container': '#16A34A',
+              warning: '#D97706',
+              'warning-container': '#FEF3C7',
+              'on-warning-container': '#D97706',
+            },
+            borderRadius: {
+              sm: '6px',
+              DEFAULT: '10px',
+              md: '12px',
+              lg: '16px',
+              xl: '20px',
+              full: '9999px',
+            },
+            spacing: {
+              'gutter-xs': '4px',
+              'gutter-sm': '8px',
+              'gutter-md': '16px',
+              'gutter-lg': '24px',
+              'gutter-xl': '32px',
+              'page-margin': '20px',
+              section: '32px',
+            },
+            fontFamily: {
+              display: ['"Mulish"', 'sans-serif'],
+              headline: ['"Mulish"', 'sans-serif'],
+              title: ['"Instrument Sans"', 'sans-serif'],
+              body: ['"Instrument Sans"', 'sans-serif'],
+              label: ['"Instrument Sans"', 'sans-serif'],
+              mono: ['"Source Code Pro"', 'monospace'],
+            },
+            fontSize: {
+              'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '800' }],
+              'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '800' }],
+              'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+              'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+              'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+              'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+              'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+              'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+              'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+              'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+              'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+            },
+          },
+        },
+      };
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Mulish:wght@700;800&family=Source+Code+Pro:wght@500&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-surface text-on-surface font-body antialiased">
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

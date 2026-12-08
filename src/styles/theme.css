@@ -1,0 +1,77 @@
+:root {
+  --hp-primary: #0F766E;
+  --hp-primary-hover: #00504A;
+  --hp-accent: #0EA5E9;
+  --hp-surface: #F8FAFC;
+  --hp-card: #FFFFFF;
+  --hp-text: #0F172A;
+  --hp-muted: #475569;
+  --hp-al-dia: #16A34A;
+  --hp-al-dia-bg: #DCFCE7;
+  --hp-pendiente: #D97706;
+  --hp-pendiente-bg: #FEF3C7;
+  --hp-vencido: #DC2626;
+  --hp-vencido-bg: #FEE2E2;
+}
+
+body {
+  background-color: var(--hp-surface);
+  color: var(--hp-text);
+  margin: 0;
+}
+
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.hp-mobile-shell {
+  width: 100%;
+  max-width: 390px;
+  min-height: 100dvh;
+  margin-left: auto;
+  margin-right: auto;
+  background-color: var(--hp-surface);
+}
+
+@media (min-width: 440px) {
+  .hp-mobile-shell {
+    border-left: 1px solid #E2E8F0;
+    border-right: 1px solid #E2E8F0;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  }
+}
+
+.hp-nav-shell {
+  max-width: 390px;
+}
+
+.hp-badge-al-dia {
+  background-color: var(--hp-al-dia-bg);
+  color: var(--hp-al-dia);
+}
+
+.hp-badge-pendiente {
+  background-color: var(--hp-pendiente-bg);
+  color: var(--hp-pendiente);
+}
+
+.hp-badge-vencido {
+  background-color: var(--hp-vencido-bg);
+  color: var(--hp-vencido);
+}
+
+.hp-badge-libre {
+  background-color: #F1F5F9;
+  color: var(--hp-muted);
+}
