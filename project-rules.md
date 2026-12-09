@@ -11,7 +11,7 @@ Este documento define la constitución, identidad y estándares obligatorios de 
 - **Idioma obligatorio (100% español):** Toda la interfaz de usuario (textos, etiquetas, estados, alertas, validaciones, mensajes de error) y toda la documentación del proyecto deben redactarse exclusivamente en español.
 - **Moneda y formato numérico:** Todos los montos monetarios se expresan en **Soles peruanos (`S/`)** (ej. `S/ 450.00`).
 - **Alcance del MVP (5 pantallas):**
-  1. Inicio de sesión / Registro (correo electrónico y contraseña).
+  1. Inicio de sesión / Registro (correo electrónico y contraseña, más acceso con Google para rol administrador).
   2. Panel principal (resumen mensual en `S/`: total cobrado, total pendiente, habitaciones ocupadas/libres y alertas próximas a vencer).
   3. Habitaciones e inquilinos (listado con filtro por estado: `Al día`, `Pendiente`, `Vencido`).
   4. Crear / Editar habitación y contrato (etiqueta de habitación/unidad, nombre del inquilino, teléfono, renta mensual en `S/`, día de vencimiento mensual y fecha de inicio).
@@ -51,7 +51,7 @@ Este documento define la constitución, identidad y estándares obligatorios de 
 
 - **Stack estandarizado del curso:**
   - **Diseño UI:** Google Stitch.
-  - **Autenticación:** Firebase Authentication (proveedor Correo/Contraseña).
+  - **Autenticación:** Firebase Authentication (proveedores Correo/Contraseña y Google).
   - **Base de datos:** Cloud Firestore.
   - **Despliegue / Hosting:** Firebase Hosting (`*.web.app`).
 - **Aislamiento estricto por usuario (`uid`):**

@@ -1,6 +1,10 @@
 import { renderBrandLogo, escapeHtml } from '../components/dom.js';
 import { renderFooter } from '../components/Footer.js';
-import { loginUser, registerUser } from '../services/authService.js';
+import {
+  loginUser,
+  loginWithGoogle,
+  registerUser,
+} from '../services/authService.js';
 
 export function renderAuthScreen(container) {
   let mode = 'login';
@@ -102,6 +106,31 @@ export function renderAuthScreen(container) {
                   <span id="submit-btn-label">Ingresar</span>
                 </button>
               </form>
+
+              <div class="relative flex items-center my-gutter-md" aria-hidden="true">
+                <div class="flex-grow border-t border-outline-subtle"></div>
+                <span class="px-3 font-label text-label-sm text-on-surface-muted">o</span>
+                <div class="flex-grow border-t border-outline-subtle"></div>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <button
+                  id="google-login-btn"
+                  type="button"
+                  class="w-full inline-flex items-center justify-center gap-2.5 bg-surface-card text-on-surface border border-outline hover:bg-surface-tab-track rounded-md px-5 py-3 font-label text-label-lg transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.28v3.1A12 12 0 0 0 12 24z" />
+                    <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.62H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1z" />
+                    <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.69 1.28 6.62l4 3.1c.95-2.85 3.6-4.97 6.72-4.97z" />
+                  </svg>
+                  <span id="google-btn-label">Continuar con Google</span>
+                </button>
+                <p class="font-body text-label-sm text-on-surface-muted text-center">
+                  Acceso de administrador con cuenta Google
+                </p>
+              </div>
             </div>
           </div>
         </section>
@@ -127,6 +156,8 @@ export function renderAuthScreen(container) {
   const errorText = container.querySelector('#auth-error-text');
   const submitBtn = container.querySelector('#submit-btn');
   const submitLabel = container.querySelector('#submit-btn-label');
+  const googleBtn = container.querySelector('#google-login-btn');
+  const googleBtnLabel = container.querySelector('#google-btn-label');
 
   function showError(message) {
     errorText.innerHTML = escapeHtml(message);
@@ -141,6 +172,7 @@ export function renderAuthScreen(container) {
   }
 
   function updateMode(nextMode) {
+    if (isSubmitting) return;
     mode = nextMode;
     clearError();
     const isLogin = mode === 'login';
@@ -199,6 +231,7 @@ export function renderAuthScreen(container) {
 
     isSubmitting = true;
     submitBtn.disabled = true;
+    googleBtn.disabled = true;
     submitLabel.textContent =
       mode === 'login' ? 'Ingresando...' : 'Creando cuenta...';
 
@@ -212,7 +245,28 @@ export function renderAuthScreen(container) {
       showError(error.message || 'No se pudo completar la autenticación.');
       isSubmitting = false;
       submitBtn.disabled = false;
+      googleBtn.disabled = false;
       submitLabel.textContent = mode === 'login' ? 'Ingresar' : 'Crear cuenta';
+    }
+  });
+
+  googleBtn.addEventListener('click', async () => {
+    if (isSubmitting) return;
+    clearError();
+
+    isSubmitting = true;
+    submitBtn.disabled = true;
+    googleBtn.disabled = true;
+    googleBtnLabel.textContent = 'Conectando con Google...';
+
+    try {
+      await loginWithGoogle();
+    } catch (error) {
+      showError(error.message || 'No se pudo iniciar sesión con Google.');
+      isSubmitting = false;
+      submitBtn.disabled = false;
+      googleBtn.disabled = false;
+      googleBtnLabel.textContent = 'Continuar con Google';
     }
   });
 }

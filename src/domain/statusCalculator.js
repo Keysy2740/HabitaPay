@@ -191,3 +191,49 @@ export function calculateMonthlySummary(rooms = [], payments = [], referenceDate
     roomsWithStatus,
   };
 }
+
+/**
+ * Obtiene una fecha de referencia consistente para evaluar un periodo "YYYY-MM"
+ * (hoy si es el mes actual, fin de mes si es pasado, inicio de mes si es futuro).
+ */
+export function getReferenceDateForPeriod(periodKey, today = new Date()) {
+  const parts = parseCalendarParts(periodKey);
+  const currentPeriod = getPeriodKey(today);
+  if (!parts || !currentPeriod || periodKey === currentPeriod) {
+    return today;
+  }
+
+  if (periodKey < currentPeriod) {
+    const lastDay = getDaysInMonth(parts.year, parts.month);
+    return `${parts.year}-${pad2(parts.month)}-${pad2(lastDay)}`;
+  }
+
+  return `${parts.year}-${pad2(parts.month)}-01`;
+}
+
+/**
+ * Calcula el resumen/reporte mensual en S/ para un periodo específico seleccionado.
+ */
+export function calculatePeriodReport(
+  rooms = [],
+  payments = [],
+  periodKey,
+  today = new Date()
+) {
+  const targetPeriod =
+    typeof periodKey === 'string' && /^\d{4}-\d{2}$/.test(periodKey.trim())
+      ? periodKey.trim()
+      : getPeriodKey(today);
+
+  const refDate = getReferenceDateForPeriod(targetPeriod, today);
+  const summary = calculateMonthlySummary(rooms, payments, refDate);
+  const safePayments = Array.isArray(payments) ? payments : [];
+  const paymentsCount = safePayments.filter(
+    (payment) => payment.period === summary.period
+  ).length;
+
+  return {
+    ...summary,
+    paymentsCount,
+  };
+}

@@ -1,12 +1,17 @@
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
 } from 'firebase/auth';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from '../config/firebase.js';
 import { mapFirebaseErrorToSpanish } from './serviceHelpers.js';
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 /**
  * Retorna el uid del usuario autenticado o lanza un error si no hay sesión activa.
@@ -44,7 +49,10 @@ export async function registerUser(email, password) {
       doc(db, 'users', user.uid),
       {
         email: user.email || cleanEmail,
+        role: 'admin',
+        authProvider: 'password',
         createdAt: serverTimestamp(),
+        lastLoginAt: serverTimestamp(),
       },
       { merge: true }
     );
@@ -53,6 +61,37 @@ export async function registerUser(email, password) {
   } catch (error) {
     throw new Error(
       mapFirebaseErrorToSpanish(error, 'No se pudo crear la cuenta.')
+    );
+  }
+}
+
+/**
+ * Inicia sesión con Google para el rol administrador y sincroniza su perfil base users/{uid}.
+ */
+export async function loginWithGoogle() {
+  try {
+    const credential = await signInWithPopup(auth, googleProvider);
+    const { user } = credential;
+
+    await setDoc(
+      doc(db, 'users', user.uid),
+      {
+        email: user.email || null,
+        displayName: user.displayName || null,
+        role: 'admin',
+        authProvider: 'google',
+        lastLoginAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    return user;
+  } catch (error) {
+    throw new Error(
+      mapFirebaseErrorToSpanish(
+        error,
+        'No se pudo iniciar sesión con Google.'
+      )
     );
   }
 }

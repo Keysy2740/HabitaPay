@@ -1,16 +1,26 @@
 import { renderBottomNav } from '../components/BottomNav.js';
-import { escapeHtml, renderBrandLogo } from '../components/dom.js';
+import {
+  copyTextToClipboard,
+  downloadTextFile,
+  escapeHtml,
+  renderBrandLogo,
+} from '../components/dom.js';
 import { renderFooter } from '../components/Footer.js';
 import { renderStatusBadge } from '../components/StatusBadge.js';
 import {
+  buildMonthlyReportText,
+  buildPeriodOptions,
   formatCurrencyPEN,
   formatPeriodLabel,
+  formatUserGreeting,
+  getPeriodKey,
 } from '../domain/formatters.js';
 import {
   calculateMonthlySummary,
+  calculatePeriodReport,
   ROOM_STATUS,
 } from '../domain/statusCalculator.js';
-import { logoutUser } from '../services/authService.js';
+import { getCurrentUser, logoutUser } from '../services/authService.js';
 import { listUserPayments } from '../services/paymentsService.js';
 import { listRooms } from '../services/roomsService.js';
 
@@ -28,26 +38,31 @@ function formatAlertTiming(item) {
 
 export async function renderDashboardScreen(container) {
   const periodTitle = formatPeriodLabel(new Date());
+  const greetingText = formatUserGreeting(getCurrentUser());
 
   container.innerHTML = `
     <div class="hp-mobile-shell flex flex-col justify-between">
       <header class="bg-surface-card border-b border-outline-subtle px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm sticky top-0 z-10">
-        <div class="flex items-center gap-gutter-sm">
-          <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center shrink-0">
+        <div class="flex items-center gap-gutter-sm min-w-0 flex-1">
+          <div
+            class="w-9 h-9 rounded-md bg-primary flex items-center justify-center shrink-0"
+            role="img"
+            aria-label="Logo de HabitaPay"
+          >
             ${renderBrandLogo(20)}
           </div>
-          <div class="flex flex-col">
-            <h1 class="font-headline text-title-md text-on-surface leading-tight">HabitaPay</h1>
-            <p class="font-body text-label-sm text-on-surface-muted">${escapeHtml(periodTitle)}</p>
+          <div class="flex flex-col min-w-0">
+            <h1 class="font-headline text-title-md text-on-surface leading-tight truncate">${escapeHtml(greetingText)}</h1>
+            <p class="font-body text-label-sm text-on-surface-muted truncate">${escapeHtml(periodTitle)}</p>
           </div>
         </div>
 
         <button
           id="logout-btn"
           type="button"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-tab-track transition-colors cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-on-surface-muted hover:text-on-surface hover:bg-surface-tab-track transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <span class="material-symbols-outlined text-body-md" aria-hidden="true">logout</span>
+          <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">logout</span>
           <span class="font-label text-label-sm">Cerrar sesión</span>
         </button>
       </header>
@@ -184,8 +199,129 @@ export async function renderDashboardScreen(container) {
         </div>
       </section>
 
+      <section aria-labelledby="heading-reporte-mensual" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="heading-reporte-mensual" class="font-headline text-title-md text-on-surface">
+            Resumen / reporte mensual
+          </h2>
+        </div>
+
+        <article class="bg-surface-card border border-outline-subtle rounded-lg p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs w-full">
+            <span class="font-label text-label-sm text-on-surface-muted">Mes seleccionado</span>
+            <select
+              id="report-period-select"
+              class="w-full bg-surface-card text-on-surface border border-outline rounded-md px-3 py-2 font-body text-body-md focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              ${buildPeriodOptions(
+                new Date(),
+                payments.map((p) => p.period)
+              )
+                .map(
+                  (opt) =>
+                    `<option value="${escapeHtml(opt.key)}" ${
+                      opt.key === getPeriodKey(new Date()) ? 'selected' : ''
+                    }>${escapeHtml(opt.label)}</option>`
+                )
+                .join('')}
+            </select>
+          </label>
+
+          <div class="grid grid-cols-2 gap-gutter-sm pt-1">
+            <div class="bg-surface border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-on-surface-muted">Total cobrado</span>
+              <span id="report-total-cobrado" class="font-headline text-title-md text-success tabular-nums"></span>
+            </div>
+            <div class="bg-surface border border-outline-subtle rounded-md p-2.5 flex flex-col gap-0.5">
+              <span class="font-label text-label-sm text-on-surface-muted">Total pendiente</span>
+              <span id="report-total-pendiente" class="font-headline text-title-md text-warning tabular-nums"></span>
+            </div>
+          </div>
+
+          <p id="report-breakdown" class="font-body text-body-sm text-on-surface-muted"></p>
+
+          <div class="grid grid-cols-2 gap-gutter-sm pt-1">
+            <button
+              id="copy-report-btn"
+              type="button"
+              class="inline-flex items-center justify-center gap-1.5 bg-surface-card text-on-surface border border-outline hover:bg-surface-tab-track rounded-md px-3 py-2.5 font-label text-label-sm transition-colors cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">content_copy</span>
+              <span id="copy-report-label">Copiar resumen</span>
+            </button>
+
+            <button
+              id="export-report-btn"
+              type="button"
+              class="inline-flex items-center justify-center gap-1.5 bg-primary text-on-primary hover:bg-primary-hover rounded-md px-3 py-2.5 font-label text-label-sm transition-colors cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">download</span>
+              <span id="export-report-label">Exportar .txt</span>
+            </button>
+          </div>
+        </article>
+      </section>
+
       ${renderFooter()}
     `;
+
+    const reportSelect = contentEl.querySelector('#report-period-select');
+    const reportCobradoEl = contentEl.querySelector('#report-total-cobrado');
+    const reportPendienteEl = contentEl.querySelector('#report-total-pendiente');
+    const reportBreakdownEl = contentEl.querySelector('#report-breakdown');
+    const copyReportBtn = contentEl.querySelector('#copy-report-btn');
+    const copyReportLabel = contentEl.querySelector('#copy-report-label');
+    const exportReportBtn = contentEl.querySelector('#export-report-btn');
+    const exportReportLabel = contentEl.querySelector('#export-report-label');
+
+    let currentReport = calculatePeriodReport(
+      rooms,
+      payments,
+      reportSelect.value,
+      new Date()
+    );
+
+    function syncReportCard() {
+      currentReport = calculatePeriodReport(
+        rooms,
+        payments,
+        reportSelect.value,
+        new Date()
+      );
+      reportCobradoEl.textContent = formatCurrencyPEN(currentReport.totalCobrado);
+      reportPendienteEl.textContent = formatCurrencyPEN(
+        currentReport.totalPendiente
+      );
+      reportBreakdownEl.textContent = `${currentReport.paymentsCount} pago(s) · ${currentReport.counts.alDia} al día · ${currentReport.counts.pendiente} pendiente · ${currentReport.counts.vencido} vencido`;
+    }
+
+    syncReportCard();
+    reportSelect.addEventListener('change', syncReportCard);
+
+    copyReportBtn.addEventListener('click', async () => {
+      try {
+        await copyTextToClipboard(buildMonthlyReportText(currentReport));
+        copyReportLabel.textContent = '¡Copiado!';
+        setTimeout(() => {
+          if (copyReportLabel.isConnected) {
+            copyReportLabel.textContent = 'Copiar resumen';
+          }
+        }, 2000);
+      } catch (error) {
+        alert(error.message || 'No se pudo copiar el resumen.');
+      }
+    });
+
+    exportReportBtn.addEventListener('click', () => {
+      const text = buildMonthlyReportText(currentReport);
+      downloadTextFile(`HabitaPay-Resumen-${currentReport.period}.txt`, text);
+      exportReportLabel.textContent = '¡Exportado!';
+      setTimeout(() => {
+        if (exportReportLabel.isConnected) {
+          exportReportLabel.textContent = 'Exportar .txt';
+        }
+      }, 2000);
+    });
   } catch (error) {
     contentEl.innerHTML = `
       <div role="alert" class="bg-error-container text-on-error-container border border-error/25 rounded-lg p-gutter-md flex flex-col gap-2">

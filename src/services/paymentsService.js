@@ -1,6 +1,8 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
+  doc,
   getDocs,
   query,
   serverTimestamp,
@@ -10,6 +12,7 @@ import { db } from '../config/firebase.js';
 import { requireUid } from './authService.js';
 import {
   mapFirebaseErrorToSpanish,
+  normalizePaymentId,
   normalizePaymentPayload,
 } from './serviceHelpers.js';
 
@@ -90,6 +93,21 @@ export async function createPayment(paymentInput) {
   } catch (error) {
     throw new Error(
       mapFirebaseErrorToSpanish(error, 'No se pudo registrar el pago.')
+    );
+  }
+}
+
+/**
+ * Elimina un pago específico bajo users/{uid}/payments/{paymentId}.
+ */
+export async function deletePayment(paymentId) {
+  const cleanId = normalizePaymentId(paymentId);
+  try {
+    const uid = requireUid();
+    await deleteDoc(doc(db, 'users', uid, 'payments', cleanId));
+  } catch (error) {
+    throw new Error(
+      mapFirebaseErrorToSpanish(error, 'No se pudo eliminar el pago.')
     );
   }
 }

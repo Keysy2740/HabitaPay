@@ -13,9 +13,9 @@ Este documento traduce la especificación de `spec.md` en una arquitectura técn
   - **Enrutamiento:** Enrutador SPA del lado del cliente basado en *hash* (`#/login`, `#/dashboard`, `#/rooms`, `#/room-form`, `#/room-detail/:id`) para compatibilidad directa con Firebase Hosting sin configuraciones complejas.
 - **Separación de capas:**
   1. `config/`: Inicialización de Firebase (`firebaseConfig`) leyendo variables de entorno `VITE_FIREBASE_*`.
-  2. `services/`: Comunicación exclusiva con Firebase Auth y Cloud Firestore (`authService.js`, `roomsService.js`, `paymentsService.js`).
-  3. `domain/`: Lógica pura de negocio sin dependencias de UI (`statusCalculator.js` para calcular `Al día`, `Pendiente`, `Vencido`, alertas próximas a vencer y métricas mensuales en `S/`).
-  4. `screens/` y `components/`: Las 5 pantallas del MVP y componentes compartidos (barra de navegación, insignia de estado, formato `S/` y pie de página académico).
+  2. `services/`: Comunicación exclusiva con Firebase Auth y Cloud Firestore (`authService.js`, `roomsService.js`, `paymentsService.js` con `deletePayment` bajo `users/{uid}/payments/{paymentId}`).
+  3. `domain/`: Lógica pura de negocio sin dependencias de UI (`statusCalculator.js` para calcular `Al día`, `Pendiente`, `Vencido`, alertas próximas a vencer y métricas/reportes mensuales en `S/`; `formatters.js` para moneda `S/`, fechas, saludo, boucher de WhatsApp y texto de reporte mensual).
+  4. `screens/` y `components/`: Las 5 pantallas del MVP y componentes compartidos (barra de navegación, insignia de estado, utilidades DOM/portapapeles, formato `S/` y pie de página académico).
 
 ### Estructura de carpetas propuesta
 
@@ -37,12 +37,12 @@ HabitaPay/
     ├── config/
     │   └── firebase.js         # Inicialización de Firebase App, Auth y Firestore
     ├── domain/
-    │   ├── statusCalculator.js # Cálculo de estados, vencimientos y resumen mensual
-    │   └── formatters.js       # Formato S/ (PEN) y fechas en español
+    │   ├── statusCalculator.js # Cálculo de estados, vencimientos, resumen y reporte por periodo
+    │   └── formatters.js       # Formato S/ (PEN), fechas en español, saludo, periodos sugeridos, boucher WhatsApp y reporte
     ├── services/
-    │   ├── authService.js      # Registro, login, logout y observador de sesión
+    │   ├── authService.js      # Registro, login (correo y Google), logout y observador de sesión
     │   ├── roomsService.js     # CRUD de habitaciones/contratos bajo users/{uid}
-    │   └── paymentsService.js  # Registro y consulta de pagos bajo users/{uid}
+    │   └── paymentsService.js  # Registro, consulta y eliminación de pagos bajo users/{uid}
     ├── components/
     │   ├── Footer.js           # "HabitaPay — Programación Móvil EPISeI - UTEA"
     │   ├── BottomNav.js        # Navegación móvil entre Panel, Habitaciones y Nueva
@@ -62,8 +62,12 @@ HabitaPay/
 Toda la información de negocio vive exclusivamente bajo la ruta raíz del usuario autenticado `users/{uid}/...`, garantizando aislamiento total por arrendador y consultas directas sin necesidad de índices complejos.
 
 ### 2.1. Documento de perfil: `users/{uid}`
-- `email`: `string` — Correo del arrendador.
-- `createdAt`: `timestamp` — Fecha de registro.
+- `email`: `string | null` — Correo del administrador/arrendador.
+- `displayName`: `string | null` — Nombre de perfil (cuando ingresa con Google).
+- `role`: `string` — Rol en la aplicación (`"admin"`).
+- `authProvider`: `string` — Proveedor de acceso (`"password"` o `"google"`).
+- `createdAt`: `timestamp` — Fecha de registro inicial (correo/contraseña).
+- `lastLoginAt`: `timestamp` — Último ingreso registrado.
 
 ### 2.2. Colección de habitaciones: `users/{uid}/rooms/{roomId}`
 - `label`: `string` — Etiqueta de habitación/unidad (ej. `"Habitación 101"`).
@@ -97,9 +101,9 @@ Campos del documento de pago:
 ## 3. Seguridad en Firebase (Auth, Firestore Rules y Hosting)
 
 ### 3.1. Firebase Authentication
-- Proveedor habilitado: **Correo electrónico / Contraseña**.
+- Proveedores habilitados: **Correo electrónico / Contraseña** y **Google** (`GoogleAuthProvider` con `signInWithPopup`).
 - Al cargar la aplicación, `onAuthStateChanged` determina si el usuario está autenticado.
-- Ninguna operación de lectura o escritura se ejecuta sin un `auth.currentUser.uid` válido.
+- Ninguna operación de lectura o escritura se ejecuta sin un `auth.currentUser.uid` válido, preservando el aislamiento total bajo `users/{uid}/...`.
 
 ### 3.2. Reglas de Seguridad de Cloud Firestore (`firestore.rules`)
 Las reglas deniegan todo acceso por defecto y restringen lectura/escritura estrictamente al propietario (`request.auth.uid == userId`), validando además estructura mínima en escrituras:

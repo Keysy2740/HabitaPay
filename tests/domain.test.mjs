@@ -2,15 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  buildMonthlyReportText,
+  buildPaymentReceiptText,
+  buildPeriodOptions,
+  buildWhatsAppShareUrl,
+  extractFirstName,
   formatCurrencyPEN,
   formatDateES,
   formatPeriodLabel,
+  formatUserGreeting,
   getPeriodKey,
+  normalizeWhatsAppPhone,
+  suggestNextUnpaidPeriod,
 } from '../src/domain/formatters.js';
 import {
   calculateMonthlySummary,
+  calculatePeriodReport,
   calculateRoomStatus,
   getEffectiveDueDate,
+  getReferenceDateForPeriod,
   ROOM_STATUS,
 } from '../src/domain/statusCalculator.js';
 
@@ -148,4 +158,196 @@ test('caso borde: habitación libre y resumen mensual completo', () => {
   assert.equal(summary.alertas.length, 2);
   assert.equal(summary.alertas[0].room.id, 'r3');
   assert.equal(summary.alertas[1].room.id, 'r2');
+});
+
+test('formatUserGreeting: extrae primer nombre de perfil o correo con respaldo Hola', () => {
+  // Prioriza el primer nombre del perfil (displayName)
+  assert.equal(
+    formatUserGreeting({
+      displayName: '  maría josé Pérez ',
+      email: 'mperez@habitapay.pe',
+    }),
+    'Hola, María'
+  );
+  assert.equal(
+    formatUserGreeting({
+      displayName: 'CARLOS',
+      email: 'otro@correo.pe',
+    }),
+    'Hola, Carlos'
+  );
+  assert.equal(
+    formatUserGreeting({
+      displayName: null,
+      email: 'j.perez@gmail.com',
+      providerData: [{ providerId: 'google.com', displayName: 'Óscar Núñez' }],
+    }),
+    'Hola, Óscar'
+  );
+  // Prioriza el nombre del perfil de Google incluso si el correo tiene prefijo genérico
+  assert.equal(
+    formatUserGreeting({
+      displayName: 'Lucía Paredes',
+      email: 'admin@gmail.com',
+      providerData: [{ providerId: 'google.com', displayName: 'Lucía Paredes' }],
+    }),
+    'Hola, Lucía'
+  );
+
+  // Correo y contraseña sin displayName: toma primer segmento antes del @ capitalizado
+  assert.equal(
+    formatUserGreeting({ displayName: null, email: 'carlos.mendoza@habitapay.pe' }),
+    'Hola, Carlos'
+  );
+  assert.equal(
+    formatUserGreeting({ displayName: '', email: 'lucia_flores@gmail.com' }),
+    'Hola, Lucia'
+  );
+  assert.equal(
+    formatUserGreeting({ email: 'ana2026@correo.pe' }),
+    'Hola, Ana'
+  );
+
+  // Si no es claro, responde exactamente "Hola"
+  assert.equal(formatUserGreeting({ email: 'j.perez@correo.pe' }), 'Hola');
+  assert.equal(formatUserGreeting({ email: '123456@correo.pe' }), 'Hola');
+  assert.equal(formatUserGreeting({ email: 'a1b2c3@correo.pe' }), 'Hola');
+  assert.equal(formatUserGreeting({ email: 'admin@habitapay.pe' }), 'Hola');
+  assert.equal(formatUserGreeting({ email: 'test1@habitapay.pe' }), 'Hola');
+  assert.equal(formatUserGreeting(null), 'Hola');
+  assert.equal(extractFirstName({}), '');
+});
+
+test('boucher WhatsApp: genera comprobante en español y enlace https://wa.me/', () => {
+  const payment = {
+    id: 'p1',
+    roomId: 'r1',
+    roomLabel: 'Habitación 101',
+    tenantName: 'Carlos Mendoza',
+    period: '2026-12',
+    amount: 450,
+    paidAt: '2026-12-09',
+    method: 'Yape/Plin',
+    note: 'Pago puntual',
+  };
+
+  const receipt = buildPaymentReceiptText(payment);
+  assert.match(receipt, /Comprobante de Pago — HabitaPay/);
+  assert.match(receipt, /Inquilino: Carlos Mendoza/);
+  assert.match(receipt, /Habitación: Habitación 101/);
+  assert.match(receipt, /Periodo: Diciembre 2026/);
+  assert.match(receipt, /Monto: S\/ 450\.00/);
+  assert.match(receipt, /Fecha: 09\/12\/2026/);
+  assert.match(receipt, /Método: Yape\/Plin/);
+  assert.match(receipt, /Nota: Pago puntual/);
+
+  assert.equal(normalizeWhatsAppPhone('987654321'), '51987654321');
+  assert.equal(normalizeWhatsAppPhone('+51 987 654 321'), '51987654321');
+
+  const urlWithPhone = buildWhatsAppShareUrl(receipt, '987654321');
+  assert.ok(urlWithPhone.startsWith('https://wa.me/51987654321?text='));
+  assert.ok(decodeURIComponent(urlWithPhone).includes('S/ 450.00'));
+
+  const urlNoPhone = buildWhatsAppShareUrl(receipt, '');
+  assert.ok(urlNoPhone.startsWith('https://wa.me/?text='));
+});
+
+test('reporte mensual y recálculo al eliminar pago: evalúa mes seleccionado en S/', () => {
+  const rooms = [
+    { id: 'r1', label: '101', isOccupied: true, monthlyRent: 450, dueDay: 10, startDate: '2026-10-01' },
+    { id: 'r2', label: '102', isOccupied: true, monthlyRent: 500, dueDay: 8, startDate: '2026-12-01' },
+    { id: 'r3', label: '103', isOccupied: false, monthlyRent: 350, dueDay: null, startDate: null },
+  ];
+  const payments = [
+    { id: 'p-nov', roomId: 'r1', period: '2026-11', amount: 450 },
+    { id: 'p-dic', roomId: 'r1', period: '2026-12', amount: 450 },
+  ];
+
+  // Opciones incluyen meses históricos antiguos
+  const options = buildPeriodOptions('2026-12-09', ['2025-08', '2026-11']);
+  assert.ok(options.some((opt) => opt.key === '2025-08'));
+  assert.equal(getReferenceDateForPeriod('2026-11', '2026-12-09'), '2026-11-30');
+
+  // En noviembre 2026: r2 aún no iniciaba contrato -> pendiente S/ 0.00, cobrado S/ 450.00
+  const novReport = calculatePeriodReport(rooms, payments, '2026-11', '2026-12-09');
+  assert.equal(novReport.totalCobrado, 450);
+  assert.equal(novReport.totalPendiente, 0);
+  assert.equal(novReport.paymentsCount, 1);
+
+  // En diciembre 2026: r1 pagó (450), r2 está vencida (500)
+  const dicReport = calculatePeriodReport(rooms, payments, '2026-12', '2026-12-09');
+  assert.equal(dicReport.totalCobrado, 450);
+  assert.equal(dicReport.totalPendiente, 500);
+  assert.equal(dicReport.paymentsCount, 1);
+
+  const reportText = buildMonthlyReportText(dicReport);
+  assert.match(reportText, /Periodo: Diciembre 2026/);
+  assert.match(reportText, /Total cobrado: S\/ 450\.00/);
+  assert.match(reportText, /Total pendiente: S\/ 500\.00/);
+  assert.match(reportText, /HabitaPay — Programación Móvil EPISeI - UTEA/);
+
+  // Simular eliminación de pago de diciembre -> r1 vuelve a Pendiente y totales se recalculan al instante
+  const afterDeletePayments = payments.filter((p) => p.id !== 'p-dic');
+  const statusAfterDelete = calculateRoomStatus(rooms[0], afterDeletePayments, '2026-12-09');
+  assert.equal(statusAfterDelete.status, ROOM_STATUS.PENDING);
+
+  const dicReportAfterDelete = calculatePeriodReport(
+    rooms,
+    afterDeletePayments,
+    '2026-12',
+    '2026-12-09'
+  );
+  assert.equal(dicReportAfterDelete.totalCobrado, 0);
+  assert.equal(dicReportAfterDelete.totalPendiente, 950);
+  assert.equal(dicReportAfterDelete.paymentsCount, 0);
+});
+
+test('selector de periodo: rango ampliado con startDate y avance automático al siguiente mes sin pago', () => {
+  // Rango base cubre 25 meses (-12 a +12) e incluye startDate y meses intermedios
+  const options = buildPeriodOptions('2026-12-09', ['2024-11'], '2025-05-15');
+  assert.ok(options.length >= 25);
+  assert.ok(options.some((opt) => opt.key === '2025-05'));
+  assert.ok(options.some((opt) => opt.key === '2025-08'));
+  assert.ok(options.some((opt) => opt.key === '2027-12'));
+  assert.ok(options.some((opt) => opt.key === '2024-11'));
+
+  // Sin pago en 2026-12: sugiere 2026-12
+  assert.equal(
+    suggestNextUnpaidPeriod(options, [{ period: '2026-11' }], '2026-12-09'),
+    '2026-12'
+  );
+
+  // Tras registrar 2026-12: avanza automáticamente a 2027-01 (sin aviso duplicado)
+  assert.equal(
+    suggestNextUnpaidPeriod(
+      options,
+      [{ period: '2026-11' }, { period: '2026-12' }],
+      '2026-12-09',
+      '2026-12'
+    ),
+    '2027-01'
+  );
+
+  // Si 2027-01 también ya está cobrado: avanza a 2027-02
+  assert.equal(
+    suggestNextUnpaidPeriod(
+      options,
+      [{ period: '2026-12' }, { period: '2027-01' }],
+      '2026-12-09',
+      '2027-01'
+    ),
+    '2027-02'
+  );
+
+  // Al registrar un mes pasado (2026-10), sugiere el siguiente mes sin pago (2026-11)
+  assert.equal(
+    suggestNextUnpaidPeriod(options, [{ period: '2026-10' }], '2026-12-09', '2026-10'),
+    '2026-11'
+  );
+
+  // Al eliminar el pago de 2026-12 (anchor null): vuelve a sugerir 2026-12
+  assert.equal(
+    suggestNextUnpaidPeriod(options, [{ period: '2026-11' }], '2026-12-09', null),
+    '2026-12'
+  );
 });

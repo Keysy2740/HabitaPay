@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   mapFirebaseErrorToSpanish,
+  normalizePaymentId,
   normalizePaymentPayload,
   normalizeRoomPayload,
 } from '../src/services/serviceHelpers.js';
@@ -11,6 +12,32 @@ test('mapFirebaseErrorToSpanish traduce errores conocidos al español', () => {
   assert.equal(
     mapFirebaseErrorToSpanish({ code: 'auth/invalid-credential' }),
     'Correo o contraseña incorrectos.'
+  );
+  assert.equal(
+    mapFirebaseErrorToSpanish({ code: 'auth/popup-closed-by-user' }),
+    'Cerraste la ventana de Google antes de completar el inicio de sesión.'
+  );
+  assert.equal(
+    mapFirebaseErrorToSpanish({ code: 'auth/popup-blocked' }),
+    'Tu navegador bloqueó la ventana emergente de Google. Permite las ventanas emergentes e intenta de nuevo.'
+  );
+  assert.equal(
+    mapFirebaseErrorToSpanish({
+      code: 'auth/account-exists-with-different-credential',
+    }),
+    'Ya existe una cuenta registrada con este correo usando otro método de acceso.'
+  );
+  assert.equal(
+    mapFirebaseErrorToSpanish({ code: 'auth/cancelled-popup-request' }),
+    'Se canceló la solicitud de acceso con Google. Intenta nuevamente.'
+  );
+  assert.equal(
+    mapFirebaseErrorToSpanish({ code: 'auth/operation-not-allowed' }),
+    'El inicio de sesión con Google aún no está habilitado en Firebase.'
+  );
+  assert.equal(
+    mapFirebaseErrorToSpanish({ code: 'auth/unauthorized-domain' }),
+    'Este dominio no está autorizado para iniciar sesión con Google en Firebase.'
   );
   assert.equal(
     mapFirebaseErrorToSpanish({ code: 'permission-denied' }),
@@ -90,4 +117,10 @@ test('normalizePaymentPayload valida monto, método y periodo', () => {
       }),
     /mayor a S\/ 0\.00/
   );
+});
+
+test('normalizePaymentId valida identificador antes de eliminar pago', () => {
+  assert.equal(normalizePaymentId('  pay_123  '), 'pay_123');
+  assert.throws(() => normalizePaymentId(''), /No se especificó el pago a eliminar/);
+  assert.throws(() => normalizePaymentId(null), /No se especificó el pago a eliminar/);
 });

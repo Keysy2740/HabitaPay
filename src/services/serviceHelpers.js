@@ -10,6 +10,18 @@ const AUTH_ERROR_MESSAGES = {
     'Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.',
   'auth/network-request-failed':
     'Sin conexión a internet. Verifica tu red e intenta nuevamente.',
+  'auth/popup-closed-by-user':
+    'Cerraste la ventana de Google antes de completar el inicio de sesión.',
+  'auth/cancelled-popup-request':
+    'Se canceló la solicitud de acceso con Google. Intenta nuevamente.',
+  'auth/popup-blocked':
+    'Tu navegador bloqueó la ventana emergente de Google. Permite las ventanas emergentes e intenta de nuevo.',
+  'auth/account-exists-with-different-credential':
+    'Ya existe una cuenta registrada con este correo usando otro método de acceso.',
+  'auth/operation-not-allowed':
+    'El inicio de sesión con Google aún no está habilitado en Firebase.',
+  'auth/unauthorized-domain':
+    'Este dominio no está autorizado para iniciar sesión con Google en Firebase.',
 };
 
 const FIRESTORE_ERROR_MESSAGES = {
@@ -146,4 +158,15 @@ export function normalizePaymentPayload(input = {}) {
     method,
     note: String(input.note ?? '').trim(),
   };
+}
+
+/**
+ * Valida y normaliza el identificador de un pago antes de eliminarlo en Firestore.
+ */
+export function normalizePaymentId(paymentId) {
+  const cleanId = String(paymentId ?? '').trim();
+  if (!cleanId) {
+    throw new Error('No se especificó el pago a eliminar.');
+  }
+  return cleanId;
 }

@@ -1,31 +1,85 @@
-import { escapeHtml } from '../components/dom.js';
+import {
+  copyTextToClipboard,
+  escapeHtml,
+} from '../components/dom.js';
 import { renderFooter } from '../components/Footer.js';
 import { renderStatusBadge } from '../components/StatusBadge.js';
 import {
+  buildPaymentReceiptText,
+  buildPeriodOptions,
+  buildWhatsAppShareUrl,
   formatCurrencyPEN,
   formatDateES,
   formatPeriodLabel,
-  getPeriodKey,
   getTodayISO,
+  suggestNextUnpaidPeriod,
 } from '../domain/formatters.js';
 import { calculateRoomStatus } from '../domain/statusCalculator.js';
 import {
   createPayment,
+  deletePayment,
   listRoomPayments,
 } from '../services/paymentsService.js';
 import { getRoomById } from '../services/roomsService.js';
 import { ALLOWED_PAYMENT_METHODS } from '../services/serviceHelpers.js';
 
-function buildPeriodOptions(referenceDate = new Date()) {
-  const baseYear = referenceDate.getFullYear();
-  const baseMonth = referenceDate.getMonth();
-  const options = [];
-  for (let offset = -5; offset <= 2; offset += 1) {
-    const d = new Date(baseYear, baseMonth + offset, 1);
-    const key = getPeriodKey(d);
-    options.push({ key, label: formatPeriodLabel(key) });
-  }
-  return options.reverse();
+function renderBoucherCard(payment, room) {
+  if (!payment) return '';
+  const receiptText = buildPaymentReceiptText(payment, room);
+  const whatsappUrl = buildWhatsAppShareUrl(
+    receiptText,
+    room?.tenantPhone || ''
+  );
+
+  return `
+    <section
+      id="payment-boucher-card"
+      aria-labelledby="heading-boucher"
+      class="bg-primary-tint border border-primary/25 rounded-lg p-gutter-md shadow-sm flex flex-col gap-gutter-sm"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">receipt_long</span>
+          <h2 id="heading-boucher" class="font-headline text-title-md text-on-surface truncate">
+            Comprobante de pago
+          </h2>
+        </div>
+        <button
+          id="close-boucher-btn"
+          type="button"
+          class="px-2 py-1 rounded-sm text-label-sm font-label text-on-surface-muted hover:text-on-surface hover:bg-surface-card transition-colors cursor-pointer shrink-0"
+        >
+          Cerrar
+        </button>
+      </div>
+
+      <pre class="bg-surface-card border border-outline-subtle rounded-md p-3 font-body text-body-sm text-on-surface whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(
+        receiptText
+      )}</pre>
+
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <button
+          id="copy-boucher-btn"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 bg-surface-card text-on-surface border border-outline hover:bg-surface-tab-track rounded-md px-3 py-2.5 font-label text-label-sm transition-colors cursor-pointer"
+        >
+          <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">content_copy</span>
+          <span id="copy-boucher-label">Copiar mensaje</span>
+        </button>
+
+        <a
+          id="whatsapp-boucher-link"
+          href="${escapeHtml(whatsappUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center justify-center gap-1.5 bg-primary text-on-primary hover:bg-primary-hover rounded-md px-3 py-2.5 font-label text-label-sm transition-colors text-center"
+        >
+          <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">share</span>
+          <span>WhatsApp</span>
+        </a>
+      </div>
+    </section>
+  `;
 }
 
 export async function renderRoomDetailScreen(container, roomId) {
@@ -66,6 +120,11 @@ export async function renderRoomDetailScreen(container, roomId) {
   let room = null;
   let payments = [];
   let feedbackMessage = '';
+  let feedbackErrorMessage = '';
+  let activeBoucherPayment = null;
+  let pendingDeletePaymentId = null;
+  let deletingPaymentId = null;
+  let lastRegisteredPeriod = null;
 
   async function loadAndRender() {
     try {
@@ -76,6 +135,13 @@ export async function renderRoomDetailScreen(container, roomId) {
 
       room = loadedRoom;
       payments = loadedPayments;
+
+      if (
+        activeBoucherPayment &&
+        !payments.some((item) => item.id === activeBoucherPayment.id)
+      ) {
+        activeBoucherPayment = null;
+      }
 
       if (!room) {
         mainEl.innerHTML = `
@@ -105,19 +171,51 @@ export async function renderRoomDetailScreen(container, roomId) {
 
   function renderDetailBody() {
     const statusInfo = calculateRoomStatus(room, payments, new Date());
-    const currentPeriod = getPeriodKey(new Date());
-    const periodOptions = buildPeriodOptions(new Date());
+    const periodOptions = buildPeriodOptions(
+      new Date(),
+      payments.map((p) => p.period),
+      room.startDate
+    );
+    const suggestedPeriod = suggestNextUnpaidPeriod(
+      periodOptions,
+      payments,
+      new Date(),
+      lastRegisteredPeriod
+    );
     let selectedMethod = 'Yape/Plin';
     let isSubmitting = false;
+
+    const feedbackBannerHtml = feedbackMessage
+      ? `
+        <div role="status" class="flex items-start gap-2 bg-success-container text-on-success-container rounded-md px-3.5 py-2.5">
+          <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">check_circle</span>
+          <span class="font-body text-body-sm">${escapeHtml(feedbackMessage)}</span>
+        </div>
+      `
+      : '';
+
+    const feedbackErrorBannerHtml = feedbackErrorMessage
+      ? `
+        <div role="alert" class="flex items-start gap-2 bg-error-container text-on-error-container border border-error/25 rounded-md px-3.5 py-2.5">
+          <span class="material-symbols-outlined text-title-md text-error shrink-0" aria-hidden="true">error</span>
+          <span class="font-body text-body-sm">${escapeHtml(feedbackErrorMessage)}</span>
+        </div>
+      `
+      : '';
+
+    const boucherHtml = renderBoucherCard(activeBoucherPayment, room);
 
     const historyHtml =
       payments.length > 0
         ? payments
-            .map(
-              (payment) => `
+            .map((payment) => {
+              const isConfirmingDelete = pendingDeletePaymentId === payment.id;
+              const isDeletingThis = deletingPaymentId === payment.id;
+
+              return `
                 <article class="bg-surface-card border border-outline-subtle rounded-lg p-gutter-md shadow-sm flex flex-col gap-gutter-xs">
                   <div class="flex items-start justify-between gap-2">
-                    <div class="flex flex-col">
+                    <div class="flex flex-col min-w-0">
                       <span class="font-label text-label-md text-on-surface">${escapeHtml(
                         formatPeriodLabel(payment.period)
                       )}</span>
@@ -138,9 +236,67 @@ export async function renderRoomDetailScreen(container, roomId) {
                         )}</p>`
                       : ''
                   }
+
+                  <div class="pt-2 mt-1 border-t border-outline-subtle flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      data-payment-id="${escapeHtml(payment.id)}"
+                      class="boucher-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-primary/30 bg-primary-tint text-primary hover:bg-primary/10 font-label text-label-sm transition-colors cursor-pointer"
+                    >
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true">receipt_long</span>
+                      <span>Boucher</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-payment-id="${escapeHtml(payment.id)}"
+                      class="delete-payment-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-error/30 text-error hover:bg-error-badge-bg font-label text-label-sm transition-colors cursor-pointer"
+                    >
+                      <span class="material-symbols-outlined text-body-sm" aria-hidden="true">delete</span>
+                      <span>Eliminar</span>
+                    </button>
+                  </div>
+
+                  ${
+                    isConfirmingDelete
+                      ? `
+                        <div
+                          role="alertdialog"
+                          aria-label="Confirmar eliminación de pago"
+                          class="mt-1 bg-error-container text-on-error-container border border-error/25 rounded-md p-3 flex flex-col gap-2"
+                        >
+                          <p class="font-body text-body-sm">
+                            ¿Eliminar este pago de <strong>${escapeHtml(
+                              formatCurrencyPEN(payment.amount)
+                            )}</strong> (${escapeHtml(
+                          formatPeriodLabel(payment.period)
+                        )})? Se recalcularán el estado y los totales en S/.
+                          </p>
+                          <div class="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              data-payment-id="${escapeHtml(payment.id)}"
+                              ${isDeletingThis ? 'disabled' : ''}
+                              class="cancel-delete-btn py-1.5 px-2.5 rounded-sm bg-surface-card text-on-surface border border-outline font-label text-label-sm cursor-pointer disabled:opacity-60"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              data-payment-id="${escapeHtml(payment.id)}"
+                              ${isDeletingThis ? 'disabled' : ''}
+                              class="confirm-delete-btn py-1.5 px-2.5 rounded-sm bg-error text-on-error font-label text-label-sm cursor-pointer disabled:opacity-60"
+                            >
+                              ${isDeletingThis ? 'Eliminando...' : 'Sí, eliminar'}
+                            </button>
+                          </div>
+                        </div>
+                      `
+                      : ''
+                  }
                 </article>
-              `
-            )
+              `;
+            })
             .join('')
         : `
           <div class="bg-surface-card border border-outline-subtle rounded-lg p-gutter-md text-center">
@@ -157,17 +313,6 @@ export async function renderRoomDetailScreen(container, roomId) {
             Registrar pago mensual
           </h2>
 
-          ${
-            feedbackMessage
-              ? `
-                <div role="status" class="flex items-start gap-2 bg-success-container text-on-success-container rounded-md px-3.5 py-2.5">
-                  <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">check_circle</span>
-                  <span class="font-body text-body-sm">${escapeHtml(feedbackMessage)}</span>
-                </div>
-              `
-              : ''
-          }
-
           <form id="payment-form" class="flex flex-col gap-gutter-md" novalidate>
             <div class="grid grid-cols-2 gap-gutter-sm">
               <label class="flex flex-col gap-gutter-xs w-full">
@@ -180,7 +325,7 @@ export async function renderRoomDetailScreen(container, roomId) {
                     .map(
                       (opt) =>
                         `<option value="${escapeHtml(opt.key)}" ${
-                          opt.key === currentPeriod ? 'selected' : ''
+                          opt.key === suggestedPeriod ? 'selected' : ''
                         }>${escapeHtml(opt.label)}</option>`
                     )
                     .join('')}
@@ -336,6 +481,9 @@ export async function renderRoomDetailScreen(container, roomId) {
         </div>
       </section>
 
+      ${feedbackBannerHtml}
+      ${feedbackErrorBannerHtml}
+      ${boucherHtml}
       ${paymentFormSection}
 
       <section aria-labelledby="heading-historial" class="flex flex-col gap-gutter-sm">
@@ -349,6 +497,101 @@ export async function renderRoomDetailScreen(container, roomId) {
 
       ${renderFooter('pt-gutter-xs pb-gutter-sm text-center')}
     `;
+
+    // Eventos del boucher activo (copiar / cerrar)
+    if (activeBoucherPayment) {
+      const closeBoucherBtn = mainEl.querySelector('#close-boucher-btn');
+      const copyBoucherBtn = mainEl.querySelector('#copy-boucher-btn');
+      const copyBoucherLabel = mainEl.querySelector('#copy-boucher-label');
+
+      closeBoucherBtn?.addEventListener('click', () => {
+        activeBoucherPayment = null;
+        renderDetailBody();
+      });
+
+      copyBoucherBtn?.addEventListener('click', async () => {
+        try {
+          await copyTextToClipboard(
+            buildPaymentReceiptText(activeBoucherPayment, room)
+          );
+          if (copyBoucherLabel) {
+            copyBoucherLabel.textContent = '¡Copiado!';
+            setTimeout(() => {
+              if (copyBoucherLabel.isConnected) {
+                copyBoucherLabel.textContent = 'Copiar mensaje';
+              }
+            }, 2000);
+          }
+        } catch (error) {
+          feedbackErrorMessage =
+            error.message || 'No se pudo copiar el comprobante.';
+          renderDetailBody();
+        }
+      });
+    }
+
+    // Eventos en tarjetas del historial (boucher y eliminar con confirmación)
+    mainEl.querySelectorAll('.boucher-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-payment-id');
+        const found = payments.find((item) => item.id === targetId);
+        if (!found) return;
+        activeBoucherPayment = found;
+        pendingDeletePaymentId = null;
+        feedbackErrorMessage = '';
+        renderDetailBody();
+        mainEl
+          .querySelector('#payment-boucher-card')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+
+    mainEl.querySelectorAll('.delete-payment-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-payment-id');
+        pendingDeletePaymentId =
+          pendingDeletePaymentId === targetId ? null : targetId;
+        feedbackErrorMessage = '';
+        renderDetailBody();
+      });
+    });
+
+    mainEl.querySelectorAll('.cancel-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        pendingDeletePaymentId = null;
+        renderDetailBody();
+      });
+    });
+
+    mainEl.querySelectorAll('.confirm-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.getAttribute('data-payment-id');
+        if (!targetId || deletingPaymentId) return;
+
+        deletingPaymentId = targetId;
+        feedbackMessage = '';
+        feedbackErrorMessage = '';
+        renderDetailBody();
+
+        try {
+          await deletePayment(targetId);
+          if (activeBoucherPayment?.id === targetId) {
+            activeBoucherPayment = null;
+          }
+          lastRegisteredPeriod = null;
+          pendingDeletePaymentId = null;
+          deletingPaymentId = null;
+          feedbackMessage =
+            'Pago eliminado. Se recalcularon el estado y los totales en S/.';
+          await loadAndRender();
+        } catch (error) {
+          deletingPaymentId = null;
+          feedbackErrorMessage =
+            error.message || 'No se pudo eliminar el pago.';
+          renderDetailBody();
+        }
+      });
+    });
 
     if (!room.isOccupied) return;
 
@@ -418,7 +661,7 @@ export async function renderRoomDetailScreen(container, roomId) {
       submitBtn.textContent = 'Registrando pago...';
 
       try {
-        await createPayment({
+        const createdPayment = await createPayment({
           roomId: room.id,
           roomLabel: room.label,
           tenantName: room.tenantName || '',
@@ -429,6 +672,10 @@ export async function renderRoomDetailScreen(container, roomId) {
           note: noteInput.value,
         });
 
+        activeBoucherPayment = createdPayment;
+        lastRegisteredPeriod = createdPayment.period;
+        pendingDeletePaymentId = null;
+        feedbackErrorMessage = '';
         feedbackMessage = `Pago de ${formatPeriodLabel(
           periodSelect.value
         )} registrado correctamente.`;
